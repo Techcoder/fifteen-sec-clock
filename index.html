@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>15-Second Clock</title>
+<style>
+  body {
+    margin: 0;
+    background: #000;
+    color: #0f0;
+    font-family: 'Courier New', Courier, monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #clock {
+    font-size: 12vw;
+    font-weight: bold;
+    letter-spacing: 2px;
+    text-shadow: 0 0 10px #0f0;
+  }
+  #controls {
+    margin-top: 30px;
+    display: flex;
+    gap: 20px;
+  }
+  button {
+    font-size: 20px;
+    padding: 12px 28px;
+    background: #111;
+    color: #0f0;
+    border: 2px solid #0f0;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  button:active {
+    background: #0f0;
+    color: #000;
+  }
+  #status {
+    margin-top: 20px;
+    font-size: 16px;
+    color: #888;
+  }
+</style>
+</head>
+<body>
+  <div id="clock">--:--:--</div>
+  <div id="controls">
+    <button id="startBtn">Start &amp; Enable Sound</button>
+    <button id="stopBtn">Stop</button>
+  </div>
+  <div id="status">Tap Start to begin</div>
+<script>
+  const clockEl = document.getElementById('clock);
+  const statusEl = document.getElementById('status);
+  const startBtn = document.getElementById('startBtn);
+  const stopBtn = document.getElementById('stopBtn);
+
+  let running = false;
+  let lastSpoken = '';
+  let intervalId = null;
+
+  function steppedTime(d) {
+    const s = Math.floor(d.getSeconds() / 15) * 15;
+    const hh = String(d.getHours()).padStart(2, '0);
+    const mm = String(d.getMinutes()).padStart(2, '0);
+    const ss = String(s).padStart(2, '0);
+    return hh + ':' + mm + ':' + ss;
+  }
+
+  function speak(text) {
+    if (!('speechSynthesis' in window)) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1;
+    u.pitch = 1;
+    u.lang = 'en-GB';
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  }
+
+  function formatSpoken(t) {
+    const parts = t.split(':);
+    const h = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10);
+    const s = parseInt(parts[2], 10);
+    let hourWord = h === 0 ? 'twelve' : (h > 12 ? h - 12 : h);
+    if (h === 12) hourWord = 'twelve';
+    const minWord = m === 0 ? "o'clock" : (m < 10 ? 'oh ' + m : String(m));
+    const secWord = s === 0 ? '' : 'and ' + s;
+    return hourWord + ' ' + minWord + ' ' + secWord;
+  }
+
+  function tick() {
+    const now = new Date();
+    const t = steppedTime(now);
+    clockEl.textContent = t;
+    if (t !== lastSpoken) {
+      lastSpoken = t;
+      speak(formatSpoken(t));
+    }
+  }
+
+  function start() {
+    if (running) return;
+    running = true;
+    statusEl.textContent = 'Running';
+    tick();
+    intervalId = setInterval(tick, 250);
+  }
+
+  function stop() {
+    running = false;
+    if (intervalId) clearInterval(intervalId);
+    intervalId = null;
+    statusEl.textContent = 'Stopped';
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+  }
+
+  startBtn.addEventListener('click', start);
+  stopBtn.addEventListener('click', stop);
+  document.body.addEventListener('click', function(e) {
+    if (e.target === startBtn || e.target === stopBtn) return;
+    start();
+  });
+
+  // Auto-start attempt (may be blocked on iOS until a tap)
+  window.addEventListener('load', function() {
+    tick();
+  });
+</script>
+</body>
+</html>
