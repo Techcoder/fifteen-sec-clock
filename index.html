@@ -1,139 +1,133 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>15-Second Clock</title>
-<style>
-  body {
-    margin: 0;
-    background: #000;
-    color: #0f0;
-    font-family: 'Courier New', Courier, monospace;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 100vh;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-  #clock {
-    font-size: 12vw;
-    font-weight: bold;
-    letter-spacing: 2px;
-    text-shadow: 0 0 10px #0f0;
-  }
-  #controls {
-    margin-top: 30px;
-    display: flex;
-    gap: 20px;
-  }
-  button {
-    font-size: 20px;
-    padding: 12px 28px;
-    background: #111;
-    color: #0f0;
-    border: 2px solid #0f0;
-    border-radius: 8px;
-    cursor: pointer;
-    font-family: inherit;
-  }
-  button:active {
-    background: #0f0;
-    color: #000;
-  }
-  #status {
-    margin-top: 20px;
-    font-size: 16px;
-    color: #888;
-  }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>15-Second Clock</title>
+  <style>
+    body {
+      background: #000;
+      color: #0f0;
+      font-family: 'Courier New', monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+      text-align: center;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+    #clock {
+      font-size: 4.5rem;
+      font-weight: bold;
+      letter-spacing: 0.02em;
+      text-shadow: 0 0 15px #0f0;
+      margin-bottom: 1rem;
+    }
+    #status {
+      font-size: 1rem;
+      opacity: 0.8;
+      margin-bottom: 1.5rem;
+      min-height: 1.5em;
+    }
+    button {
+      font-size: 1.4rem;
+      padding: 1rem 1.8rem;
+      background: #111;
+      color: #0f0;
+      border: 3px solid #0f0;
+      border-radius: 8px;
+      cursor: pointer;
+      width: 80%;
+      max-width: 300px;
+    }
+    button:active {
+      background: #0f0;
+      color: #000;
+    }
+  </style>
 </head>
 <body>
   <div id="clock">--:--:--</div>
-  <div id="controls">
-    <button id="startBtn">Start &amp; Enable Sound</button>
-    <button id="stopBtn">Stop</button>
-  </div>
-  <div id="status">Tap Start to begin</div>
-<script>
-  const clockEl = document.getElementById('clock);
-  const statusEl = document.getElementById('status);
-  const startBtn = document.getElementById('startBtn);
-  const stopBtn = document.getElementById('stopBtn);
+  <div id="status">Tap the button to start (needed for sound on iPhone)</div>
+  <button id="toggle">Start & Enable Sound</button>
 
-  let running = false;
-  let lastSpoken = '';
-  let intervalId = null;
+  <script>
+    const clockEl = document.getElementById('clock');
+    const statusEl = document.getElementById('status');
+    const btn = document.getElementById('toggle');
 
-  function steppedTime(d) {
-    const s = Math.floor(d.getSeconds() / 15) * 15;
-    const hh = String(d.getHours()).padStart(2, '0);
-    const mm = String(d.getMinutes()).padStart(2, '0);
-    const ss = String(s).padStart(2, '0);
-    return hh + ':' + mm + ':' + ss;
-  }
+    let running = false;
+    let intervalId = null;
+    let lastSpoken = '';
+    let audioUnlocked = false;
 
-  function speak(text) {
-    if (!('speechSynthesis' in window)) return;
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = 1;
-    u.pitch = 1;
-    u.lang = 'en-GB';
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
-  }
-
-  function formatSpoken(t) {
-    const parts = t.split(':);
-    const h = parseInt(parts[0], 10);
-    const m = parseInt(parts[1], 10);
-    const s = parseInt(parts[2], 10);
-    let hourWord = h === 0 ? 'twelve' : (h > 12 ? h - 12 : h);
-    if (h === 12) hourWord = 'twelve';
-    const minWord = m === 0 ? "o'clock" : (m < 10 ? 'oh ' + m : String(m));
-    const secWord = s === 0 ? '' : 'and ' + s;
-    return hourWord + ' ' + minWord + ' ' + secWord;
-  }
-
-  function tick() {
-    const now = new Date();
-    const t = steppedTime(now);
-    clockEl.textContent = t;
-    if (t !== lastSpoken) {
-      lastSpoken = t;
-      speak(formatSpoken(t));
+    function getQuantizedTime() {
+      const now = new Date();
+      const secs = now.getSeconds();
+      const quantized = Math.floor(secs / 15) * 15;
+      const h = String(now.getHours()).padStart(2, '0');
+      const m = String(now.getMinutes()).padStart(2, '0');
+      const s = String(quantized).padStart(2, '0');
+      return `${h}:${m}:${s}`;
     }
-  }
 
-  function start() {
-    if (running) return;
-    running = true;
-    statusEl.textContent = 'Running';
-    tick();
-    intervalId = setInterval(tick, 250);
-  }
+    function speak(text, isUnlock = false) {
+      if (!window.speechSynthesis) {
+        statusEl.textContent = 'Speech not supported';
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(isUnlock ? 'Sound on' : text.replace(/:/g, ' '));
+      u.lang = 'en-GB';
+      u.rate = 0.9;
+      u.volume = isUnlock ? 0.2 : 1;
+      window.speechSynthesis.speak(u);
+    }
 
-  function stop() {
-    running = false;
-    if (intervalId) clearInterval(intervalId);
-    intervalId = null;
-    statusEl.textContent = 'Stopped';
-    if ('speechSynthesis' in window) speechSynthesis.cancel();
-  }
+    function updateDisplayAndSpeak() {
+      if (!running) return;
+      const t = getQuantizedTime();
+      clockEl.textContent = t;
+      if (audioUnlocked && t !== lastSpoken) {
+        speak(t);
+        lastSpoken = t;
+      }
+    }
 
-  startBtn.addEventListener('click', start);
-  stopBtn.addEventListener('click', stop);
-  document.body.addEventListener('click', function(e) {
-    if (e.target === startBtn || e.target === stopBtn) return;
-    start();
-  });
+    function start() {
+      if (!audioUnlocked) {
+        speak('', true);
+        audioUnlocked = true;
+      }
+      running = true;
+      lastSpoken = '';
+      updateDisplayAndSpeak();
+      if (intervalId) clearInterval(intervalId);
+      intervalId = setInterval(updateDisplayAndSpeak, 200);
+      btn.textContent = 'Stop';
+      statusEl.textContent = 'Running — updates and speaks every 15 seconds';
+    }
 
-  // Auto-start attempt (may be blocked on iOS until a tap)
-  window.addEventListener('load', function() {
-    tick();
-  });
-</script>
+    function stop() {
+      running = false;
+      if (intervalId) {
+        clearInterval(intervalId);
+        intervalId = null;
+      }
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+      btn.textContent = 'Start & Enable Sound';
+      statusEl.textContent = 'Stopped';
+    }
+
+    btn.addEventListener('click', () => {
+      if (running) stop();
+      else start();
+    });
+
+    clockEl.textContent = getQuantizedTime();
+  </script>
 </body>
 </html>
